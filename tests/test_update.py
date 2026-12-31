@@ -71,3 +71,48 @@ class ReleaseTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "checksum"):
             update.update()
         self.assertEqual(self.path.read_text(), self.old)
+
+    def test_repeat_checks_download_and_sidecar(self):
+        update.update()
+        published = self.path.read_bytes()
+        for suffix in (update.BINARY, ".sha256"):
+            with self.subTest(suffix=suffix), patch.object(
+                update, "fetch", lambda url: b"bad" if url.endswith(suffix) else self.fetch(url)
+            ):
+                with self.assertRaisesRegex(ValueError, "checksum"):
+                    update.update()
+                self.assertEqual(self.path.read_bytes(), published)
+
+    def test_repeat_rejects_stale_url_and_duplicate_fields(self):
+        update.update()
+        published = self.path.read_text()
+        for invalid in (published.replace("/v1.1.0/", "/v1.0.0/"),
+                        published + '  version "1.1.0"\n',
+                        published + '  sha256 "' + self.digest + '"\n'):
+            self.path.write_text(invalid)
+            with self.assertRaises(ValueError):
+                update.update()
+            self.assertEqual(self.path.read_text(), invalid)
+
+    def test_older_release_cannot_downgrade(self):
+        self.release["tag_name"] = "v0.9.9"
+        with self.assertRaisesRegex(ValueError, "downgrade"):
+            update.update()
+        self.assertEqual(self.path.read_text(), self.old)
+
+    def test_same_version_cannot_replace_bytes(self):
+        self.release["tag_name"] = "v1.0.0"
+        with self.assertRaisesRegex(ValueError, "without a new version"):
+            update.update()
+        self.assertEqual(self.path.read_text(), self.old)
+
+    def test_release_change_during_download_preserves_formula(self):
+        def changed(url):
+            data = self.fetch(url)
+            if url.endswith(update.BINARY):
+                self.release["tag_name"] = "v1.2.0"
+            return data
+
+        with patch.object(update, "fetch", changed), self.assertRaisesRegex(ValueError, "changed"):
+            update.update("v1.1.0")
+        self.assertEqual(self.path.read_text(), self.old)
