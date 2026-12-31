@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 from urllib.request import urlopen
@@ -16,15 +17,16 @@ def fetch(url):
         return response.read()
 
 
-def update():
+def update(expected_tag=None):
     release = json.loads(fetch(f"https://api.github.com/repos/{REPO}/releases/latest"))
     tag = release["tag_name"]
     if not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", tag):
         raise ValueError(f"Unexpected release tag {tag!r}")
+    if expected_tag and tag != expected_tag:
+        raise ValueError(f"Expected {expected_tag}, latest stable release is {tag}")
     assets = {asset["name"]: asset for asset in release["assets"]}
     if not {BINARY, BINARY + ".sha256"} <= assets.keys():
-        print(f"Waiting for {tag} assets")
-        return
+        raise ValueError(f"Missing binary or checksum for {tag}")
     formula = FORMULA.read_text()
     old = re.search(r'^  version "([0-9.]+)"$', formula, re.M)[1]
     version = tag[1:]
@@ -50,4 +52,4 @@ def update():
 
 
 if __name__ == "__main__":
-    update()
+    update(os.getenv("RELEASE_TAG"))

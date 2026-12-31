@@ -31,4 +31,6 @@ brew untap like-a-freedom/tap
 
 ## Maintenance
 
-The update workflow checks the latest stable GitHub release every six hours. It waits for the binary and checksum file, then compares the downloaded binary with both the file and GitHub's SHA-256 digest. It refuses to downgrade or replace a published version. You can also run the workflow manually or run `python3 scripts/update.py` in a checkout.
+After a stable release uploads its macOS binary and SHA-256 file, the [release workflow](https://github.com/like-a-freedom/rusty_apple_mail_mcp/actions/workflows/ci.yml) updates this tap. The updater checks the release tag and verifies the download against the checksum file and GitHub’s digest. It refuses to downgrade or replace a published version.
+
+To retry, run [Update Homebrew](https://github.com/like-a-freedom/rusty_apple_mail_mcp/actions/workflows/homebrew.yml) on `main`. Leave the tag empty to use the latest stable release. To check changes locally, run `python3 scripts/update.py` and inspect `git diff`.
