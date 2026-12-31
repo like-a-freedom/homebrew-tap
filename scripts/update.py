@@ -5,20 +5,24 @@ import json
 import os
 from pathlib import Path
 import re
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 
 REPO = "like-a-freedom/rusty_apple_mail_mcp"
 BINARY = "rusty_apple_mail_mcp_macos_aarch64"
+LATEST = f"https://api.github.com/repos/{REPO}/releases/latest"
 FORMULA = Path(__file__).resolve().parents[1] / "Formula/rusty-apple-mail-mcp.rb"
 
 
 def fetch(url):
-    with urlopen(url, timeout=60) as response:
+    request = Request(url)
+    if url == LATEST and (token := os.getenv("GH_TOKEN")):
+        request.add_unredirected_header("Authorization", f"Bearer {token}")
+    with urlopen(request, timeout=60) as response:
         return response.read()
 
 
 def update(expected_tag=None):
-    release = json.loads(fetch(f"https://api.github.com/repos/{REPO}/releases/latest"))
+    release = json.loads(fetch(LATEST))
     tag = release["tag_name"]
     if not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", tag):
         raise ValueError(f"Unexpected release tag {tag!r}")

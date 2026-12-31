@@ -8,6 +8,15 @@ from unittest.mock import patch
 from scripts import update
 
 
+class ApiTest(unittest.TestCase):
+    def test_only_release_metadata_uses_the_workflow_token(self):
+        with patch.dict("os.environ", {"GH_TOKEN": "fixture"}), patch.object(update, "urlopen") as open_url:
+            update.fetch(f"https://api.github.com/repos/{update.REPO}/releases/latest")
+            self.assertEqual(open_url.call_args.args[0].get_header("Authorization"), "Bearer fixture")
+            update.fetch("https://github.com/example/download")
+            self.assertFalse(open_url.call_args.args[0].has_header("Authorization"))
+
+
 class ReleaseTest(unittest.TestCase):
     def setUp(self):
         directory = tempfile.TemporaryDirectory()
